@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.6] - 2026-09-21
+
+### Fixed
+
+- The long-running web process refreshes the ElOverblik data-access token after 23 hours and once after HTTP 401, so Get data and the scheduled usage pull no longer fail with `POST /meterdata/gettimeseries/... 401 Unauthorized` once the token expires.
+
 ## [0.0.5] - 2026-09-18
 
 ### Added
