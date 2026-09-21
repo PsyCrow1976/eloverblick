@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,20 +25,24 @@ from script.settings import Settings
 
 MAX_METERING_POINTS_PER_REQUEST = 10
 DEFAULT_TIMEZONE = ZoneInfo("Europe/Copenhagen")
+# Data-access tokens last about 24 hours. Refresh before that, and again on 401.
+ACCESS_TOKEN_TTL = timedelta(hours=23)
 
 
 class CustomerApi:
     """Talks to the Customer API as one private Danish electricity customer.
 
     Create with CustomerApi.from_env() so the refresh token is taken from
-    ELOVERBLIK_TOKEN. The short-lived data-access token is fetched once and
-    reused on this instance.
+    ELOVERBLIK_TOKEN. The short-lived data-access token is cached on this
+    instance and replaced when it is older than 23 hours or a call returns 401.
     """
 
     def __init__(self, settings: Settings, timezone: ZoneInfo | None = None):
         self.settings = settings
         self.timezone = timezone or DEFAULT_TIMEZONE
         self._access_token: str | None = None
+        self._access_token_fetched_at: datetime | None = None
+        self._token_lock = threading.Lock()
         self._selected_address: MeteringPoint | None = None
 
     @classmethod
@@ -55,10 +60,26 @@ class CustomerApi:
         return bool(payload)
 
     def access_token(self) -> str:
-        """Return the cached 24-hour data-access token, fetching it if needed."""
-        if not self._access_token:
+        """Return a data-access token, refreshing it after 23 hours."""
+        with self._token_lock:
+            if self._access_token_is_fresh():
+                return self._access_token or ""
             self._access_token = self._fetch_access_token()
-        return self._access_token
+            self._access_token_fetched_at = datetime.now(timezone.utc)
+            return self._access_token
+
+    def _access_token_is_fresh(self) -> bool:
+        if not self._access_token or self._access_token_fetched_at is None:
+            return False
+        age = datetime.now(timezone.utc) - self._access_token_fetched_at
+        return age < ACCESS_TOKEN_TTL
+
+    def _invalidate_access_token(self, rejected: str) -> None:
+        """Drop a token only if it is still the one the API rejected."""
+        with self._token_lock:
+            if self._access_token == rejected:
+                self._access_token = None
+                self._access_token_fetched_at = None
 
     def metering_points(self, include_all: bool = False) -> list[MeteringPoint]:
         """List metering points linked to the customer."""
@@ -266,14 +287,17 @@ class CustomerApi:
         body: dict[str, Any] | None = None,
         authorized: bool = True,
         extra_headers: dict[str, str] | None = None,
+        retried: bool = False,
     ) -> Any:
         url = f"{self.settings.base_url}{path}"
         headers = {
             "Accept": "application/json",
             "api-version": self.settings.api_version,
         }
+        token_used: str | None = None
         if authorized:
-            headers["Authorization"] = f"Bearer {self.access_token()}"
+            token_used = self.access_token()
+            headers["Authorization"] = f"Bearer {token_used}"
         if extra_headers:
             headers.update(extra_headers)
         data = None
@@ -300,6 +324,16 @@ class CustomerApi:
                 parsed = json.loads(error_body) if error_body else None
             except json.JSONDecodeError:
                 parsed = error_body
+            if exc.code == 401 and authorized and not retried and token_used:
+                self._invalidate_access_token(token_used)
+                return self._request(
+                    method,
+                    path,
+                    body=body,
+                    authorized=authorized,
+                    extra_headers=extra_headers,
+                    retried=True,
+                )
             raise ApiError(
                 f"{method} {path} failed with HTTP {exc.code}: {exc.reason}",
                 status_code=exc.code,

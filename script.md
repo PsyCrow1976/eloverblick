@@ -75,7 +75,7 @@ Main entry point. One instance per session.
 | --- | --- |
 | `from_env()` | Builds the client from `ELOVERBLIK_TOKEN` |
 | `is_alive()` | `GET /isalive` |
-| `access_token()` | `GET /token` (cached on the instance) |
+| `access_token()` | `GET /token` (cached for 23 hours; refreshed once after HTTP 401) |
 | `metering_points(include_all=False)` | `GET /meteringpoints/meteringpoints` |
 | `addresses(include_all=False)` | Same list, meant for name + `active` / `moved_out` |
 | `select_address()` | Picks the single active address and stores it on the client |
@@ -93,7 +93,7 @@ Main entry point. One instance per session.
 | `usage_for_month(year, month)` | total kWh for one calendar month |
 | `usage_for_year(year)` | total kWh for one calendar year |
 
-The refresh token is exchanged once for a data-access token (valid about 24 hours). Later calls reuse that access token on the same `CustomerApi` instance.
+The refresh token is exchanged for a data-access token (valid about 24 hours). The same `CustomerApi` instance reuses that token for 23 hours. A data call that returns HTTP 401 drops it and fetches a new one once. The web app keeps one `CustomerApi` for the life of the process, so this refresh is what keeps the Unraid job authorized.
 
 Date range is half-open: `date_from` inclusive, `date_to` exclusive, format `YYYY-MM-DD`. At most 10 metering point IDs per request.
 
