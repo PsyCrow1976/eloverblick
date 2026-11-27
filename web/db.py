@@ -105,7 +105,7 @@ CREATE INDEX IF NOT EXISTS job_logs_logged_at_idx
 CREATE TABLE IF NOT EXISTS eloverblick.job_state (
     job_name text PRIMARY KEY,
     enabled boolean NOT NULL DEFAULT true,
-    interval_hours integer NOT NULL DEFAULT 6,
+    interval_hours integer NOT NULL DEFAULT 3,
     last_run_at timestamptz,
     last_success boolean,
     updated_at timestamptz NOT NULL DEFAULT now()

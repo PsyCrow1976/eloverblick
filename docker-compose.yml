@@ -10,6 +10,7 @@ services:
     environment:
       WEB_HOST: "0.0.0.0"
       WEB_PORT: "${WEB_PORT:-8080}"
+      JOB_INTERVAL_HOURS: "3"
       JOB_LOG_PATH: "/var/log/eloverblick/prices.log"
     volumes:
       - ./logs:/var/log/eloverblick

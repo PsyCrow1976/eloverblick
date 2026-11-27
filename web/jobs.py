@@ -16,7 +16,7 @@ from web.prices import pull_today_and_tomorrow
 
 TIMEZONE = ZoneInfo("Europe/Copenhagen")
 JOB_NAME = "prices"
-DEFAULT_INTERVAL_HOURS = 6
+DEFAULT_INTERVAL_HOURS = 3
 DEFAULT_LOG_PATH = "/var/log/eloverblick/prices.log"
 
 

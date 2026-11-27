@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-11-27
+
+### Changed
+
+- The scheduled price and usage job runs every 3 hours. Docker Compose sets `JOB_INTERVAL_HOURS=3`, which overrides a longer interval in `.env`.
+
 ## [0.0.8] - 2026-11-27
 
 ### Changed

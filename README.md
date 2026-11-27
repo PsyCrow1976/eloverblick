@@ -33,7 +33,7 @@ python3 -m web
 
 ## Status
 
-Version `0.0.8`. See [CHANGELOG.md](CHANGELOG.md).
+Version `0.0.9`. See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
