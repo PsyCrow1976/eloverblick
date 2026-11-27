@@ -108,20 +108,33 @@ class CustomerApi:
     ) -> MeteringPoint:
         """Choose the address used from here on for usage requests.
 
-        With no argument, the single active (not moved-out) address is selected.
-        Pass a metering point id, street name, consumer name, or MeteringPoint
-        to pick an alternative — including a moved-out address.
+        With no argument, Settings.metering_point_id is selected. That defaults
+        to Nordfeldvej 571313161102921573, so extra active addresses on the
+        same API key are ignored. Pass a metering point id, street name,
+        consumer name, or MeteringPoint only when it is that same meter.
         """
         points = self.addresses(include_all=include_all)
         if not points:
             raise AddressSelectionError("No addresses are attached to this API key.")
 
         if address is None:
-            chosen = _unique_active_address(points)
+            pinned = (self.settings.metering_point_id or "").strip()
+            if pinned:
+                chosen = _match_address(points, pinned)
+            else:
+                chosen = _unique_active_address(points)
         elif isinstance(address, MeteringPoint):
             chosen = _match_address(points, address.metering_point_id)
         else:
             chosen = _match_address(points, str(address))
+
+        pinned = (self.settings.metering_point_id or "").strip()
+        if pinned and chosen.metering_point_id != pinned:
+            raise AddressSelectionError(
+                "This client only reads metering point "
+                f"{pinned}. Refusing {chosen.metering_point_id} "
+                f"({chosen.address})."
+            )
 
         self._selected_address = chosen
         return chosen
@@ -138,7 +151,7 @@ class CustomerApi:
         date_from is inclusive and date_to is exclusive (YYYY-MM-DD).
         At most 10 metering point IDs may be requested at once.
         """
-        ids = _normalize_ids(metering_point_ids or self._selected_meter_id())
+        ids = self._allowed_meter_ids(metering_point_ids)
         agg = Aggregation(aggregation)
         path = (
             f"/meterdata/gettimeseries/"
@@ -150,7 +163,13 @@ class CustomerApi:
             body={"meteringPoints": {"meteringPoint": ids}},
         )
         rows = _result_list(payload)
-        return [TimeSeries.from_api(row, agg) for row in rows if isinstance(row, dict)]
+        series = [TimeSeries.from_api(row, agg) for row in rows if isinstance(row, dict)]
+        allowed = set(ids)
+        return [
+            item
+            for item in series
+            if not item.metering_point_id or item.metering_point_id in allowed
+        ]
 
     def hourly(
         self,
@@ -254,7 +273,27 @@ class CustomerApi:
     ) -> list[TimeSeries]:
         return self.time_series(date_from, date_to, Aggregation.YEAR, metering_point_ids)
 
+    def _allowed_meter_ids(self, metering_point_ids: list[str] | str | None) -> list[str]:
+        """Return meter ids for a request, and reject any id other than the pinned one."""
+        pinned = (self.settings.metering_point_id or "").strip()
+        if metering_point_ids is None:
+            ids = _normalize_ids(pinned or self._selected_meter_id())
+        else:
+            ids = _normalize_ids(metering_point_ids)
+        if pinned:
+            foreign = [item for item in ids if item != pinned]
+            if foreign:
+                raise AddressSelectionError(
+                    "This client only reads metering point "
+                    f"{pinned}. Refusing {', '.join(foreign)}."
+                )
+            return [pinned]
+        return ids
+
     def _selected_meter_id(self) -> str:
+        pinned = (self.settings.metering_point_id or "").strip()
+        if pinned:
+            return pinned
         if self._selected_address is None:
             raise AddressSelectionError(
                 "No address is selected. Call select_address() first, "

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from script import CustomerApi
 from script.exceptions import ApiError, ElOverblikError
 from script.models import TimeSeriesPoint, as_date_str
+from script.settings import DEFAULT_METERING_POINT_ID, METER_ENV_VAR
 from web import db
 
 TIMEZONE = ZoneInfo("Europe/Copenhagen")
@@ -26,27 +27,28 @@ class PullResult:
     location: str
 
 
+def pinned_meter_id() -> str:
+    """The only metering point this app reads. Defaults to Nordfeldvej."""
+    return (os.environ.get(METER_ENV_VAR) or DEFAULT_METERING_POINT_ID).strip()
+
+
 def customer_api() -> CustomerApi:
     global _api
     if _api is None:
         api = CustomerApi.from_env(timezone=TIMEZONE)
-        point = api.select_address()
+        point = api.select_address(pinned_meter_id())
+        if point.metering_point_id != pinned_meter_id():
+            raise ApiError(
+                f"Selected {point.metering_point_id}, expected {pinned_meter_id()}."
+            )
         db.upsert_metering_point(point)
         _api = api
     return _api
 
 
 def meter_id() -> str | None:
-    api = _api
-    if api is not None and api.selected_address is not None:
-        return api.selected_address.metering_point_id
-    stored = db.any_meter_id()
-    if stored:
-        return stored
-    try:
-        return customer_api().selected_address.metering_point_id
-    except ElOverblikError:
-        return None
+    """Always the pinned meter, never whichever row was last written."""
+    return pinned_meter_id() or None
 
 
 def usage_lookback_days() -> int:

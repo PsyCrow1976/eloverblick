@@ -18,7 +18,7 @@ def main() -> None:
             f"  {point.metering_point_id}  {name}  "
             f"{point.address}  [{point.status}]"
         )
-    selected = api.select_address()
+    selected = api.select_address(api.settings.metering_point_id)
     print(
         f"selected: {selected.metering_point_id}  {selected.name}  "
         f"{selected.address}  [{selected.status}]"

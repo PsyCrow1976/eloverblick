@@ -36,9 +36,9 @@ api = CustomerApi.from_env()
 for place in api.addresses():
     print(place.name, place.address, place.status)
 
-# Uses the single active address. Pass id/street/name for an alternative.
+# Uses ELOVERBLIK_METERING_POINT_ID (default Nordfeldvej 571313161102921573).
 selected = api.select_address()
-# selected = api.select_address("Frederikssundsvej")
+# selected = api.select_address("571313161102921573")
 
 today = date.today()
 yesterday = today - timedelta(days=1)
@@ -78,8 +78,8 @@ Main entry point. One instance per session.
 | `access_token()` | `GET /token` (cached for 23 hours; refreshed once after HTTP 401) |
 | `metering_points(include_all=False)` | `GET /meteringpoints/meteringpoints` |
 | `addresses(include_all=False)` | Same list, meant for name + `active` / `moved_out` |
-| `select_address()` | Picks the single active address and stores it on the client |
-| `select_address("street or id")` | Picks an alternative address (including moved-out) |
+| `select_address()` | Picks `ELOVERBLIK_METERING_POINT_ID` (default `571313161102921573`) |
+| `select_address("street or id")` | Picks that address only when it is the pinned metering point |
 | `selected_address` | The address used by later usage calls |
 | `time_series(date_from, date_to, aggregation)` | `POST /meterdata/gettimeseries/{from}/{to}/{aggregation}` |
 | `hourly(date_from, date_to)` | aggregation `Hour` |
@@ -99,7 +99,7 @@ Date range is half-open: `date_from` inclusive, `date_to` exclusive, format `YYY
 
 Usage methods use `selected_address` when `metering_point_ids` is omitted. Call `select_address()` first.
 
-`select_address()` with no argument requires exactly one active address. If none or several are active, pass the metering point id, street, or consumer name.
+`select_address()` with no argument selects `Settings.metering_point_id`. The default is Nordfeldvej `571313161102921573`, so a second active address on the same API key is ignored. Time series calls for any other metering point id raise `AddressSelectionError`.
 
 ### `MeteringPoint`
 

@@ -22,6 +22,7 @@ Run from the repository root. Python code for the Customer API stays in `script/
 Copy `.env.example` to `.env` (gitignored). Required:
 
 - `ELOVERBLIK_TOKEN` — Customer API refresh token
+- `ELOVERBLIK_METERING_POINT_ID` — the only meter that is queried. Default `571313161102921573` (Nordfeldvej 21, Brønshøj). Other active addresses on the same API key are ignored.
 - `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
 
 PostgreSQL is **not** started by compose. Point the variables at the server you already run (Unraid, VM, or LAN host).
